@@ -1,3 +1,1 @@
-
-Why not keeping all beloved medias inside a single library, keeping track of every one of them is tiring so keep it in single place.
-
+A Python desktop app for discovering and tracking video games, powered by PySide6 and the IGDB API.

@@ -1,0 +1,155 @@
+from datetime import datetime
+
+from mediaatlas.domain.enums import LibraryStatus, MediaType
+from mediaatlas.domain.models import LibraryEntry
+from mediaatlas.storage.database import get_connection
+import sqlite3
+
+class LibraryRepository:
+
+    def add_entry(self, entry: LibraryEntry) -> None:
+        source, media_type, external_id = entry.media_key
+        query = """
+        INSERT INTO library_entries (
+            source,
+            external_id,
+            media_type,
+            status,
+            rating,
+            notes,
+            added_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?);
+        """
+        parameters = (source, external_id, media_type.value, entry.status.value, entry.rating, entry.notes, entry.added_at.isoformat())
+        conn = get_connection()
+        try:
+            conn.execute(query, parameters)
+            conn.commit()
+        finally:
+            conn.close()
+
+    def get_all_entries(self) -> list[LibraryEntry]:
+        conn = get_connection()
+        query = """
+        SELECT
+            source,
+            external_id,
+            media_type,
+            status,
+            rating,
+            notes,
+            added_at
+        FROM library_entries
+        ORDER BY added_at DESC, id DESC;
+        """
+        try:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(query).fetchall()
+            library_entries = []
+
+            for row in rows:
+                entry = self._row_to_entry(row)
+                library_entries.append(entry)
+
+            return library_entries
+        
+        finally:
+            conn.close()
+
+
+    def get_entry(self, media_key: tuple[str, MediaType, int]) -> LibraryEntry | None:
+        query = """
+        SELECT
+            source,
+            external_id,
+            media_type,
+            status,
+            rating,
+            notes,
+            added_at
+        FROM library_entries
+        WHERE source = ?
+        AND external_id = ?
+        AND media_type = ?;
+        """
+        source, media_type, external_id = media_key
+        parameters = (source, external_id, media_type.value)
+        conn = get_connection()
+        try:
+            
+            conn.row_factory = sqlite3.Row
+
+            row = conn.execute(query, parameters).fetchone()
+            if row is None:
+                return None
+            
+            return self._row_to_entry(row)
+        finally:
+            conn.close()
+
+    def _row_to_entry(self, row: sqlite3.Row) -> LibraryEntry:
+        source = row["source"]
+        external_id = row["external_id"]
+        media_type = MediaType(row["media_type"])
+        status = LibraryStatus(row["status"])
+        rating = row["rating"]
+        notes = row["notes"]
+        added_at = datetime.fromisoformat(row["added_at"])
+        media_key = (source, media_type, external_id)
+
+        lib_entry = LibraryEntry(
+            media_key=media_key,
+            status=status,
+            rating=rating,
+            notes=notes,
+            added_at=added_at
+        )
+        return lib_entry
+
+    def remove_entry(self, media_key: tuple[str, MediaType, int]) -> bool:
+        query = """
+        DELETE FROM library_entries
+        WHERE source = ?
+            AND external_id = ?
+            AND media_type = ?;
+        """
+        source, media_type, external_id = media_key
+        parameters = (source, external_id, media_type.value)
+        conn = get_connection()
+        try:
+            cursor = conn.execute(query, parameters)
+            conn.commit()
+            return cursor.rowcount > 0
+
+        finally:
+            conn.close()
+    def update_entry(self, entry: LibraryEntry) -> bool:
+        query = """
+            UPDATE library_entries
+            SET status = ?,
+                rating = ?,
+                notes = ?
+            WHERE source = ?
+                AND external_id = ?
+                AND media_type = ?;
+        """
+
+        
+        source, media_type, external_id = entry.media_key
+        parameters = (
+            entry.status.value,
+            entry.rating,
+            entry.notes,
+            source,
+            external_id,
+            media_type.value
+        )
+        conn = get_connection()
+        try:
+            cursor = conn.execute(query, parameters)
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+

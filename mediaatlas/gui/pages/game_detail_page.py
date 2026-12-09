@@ -5,10 +5,12 @@ from mediaatlas.domain.models import MediaItem
 class GameDetailPage(QWidget):
 
     back_requested = Signal()
+    add_to_library_requested = Signal(object)
     
     def __init__(self):
         super().__init__()
         self.setup_ui()
+        self.current_game: MediaItem | None = None
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -21,10 +23,13 @@ class GameDetailPage(QWidget):
         self.back_button = QPushButton()
         self.back_button.setText("Back")
         self.description_label.setWordWrap(True)
+        self.add_to_library_button = QPushButton("Add to Library")
         
         self.back_button.clicked.connect(self.back_requested.emit)
+        self.add_to_library_button.clicked.connect(self.handle_add_to_library)
 
         layout.addWidget(self.title_label)
+        layout.addWidget(self.add_to_library_button)
         layout.addWidget(self.critic_rating_label)
         layout.addWidget(self.critic_reviews_label)
         layout.addWidget(self.genres_label)
@@ -40,7 +45,10 @@ class GameDetailPage(QWidget):
             "font-size: 26px; font-weight: bold;"
         )
 
+
+        
     def set_game(self, game: MediaItem) -> None:
+        self.current_game = game
         self.title_label.setText(game.title)
         genres_text = (
             ", ".join(game.genres)
@@ -66,3 +74,16 @@ class GameDetailPage(QWidget):
             self.critic_reviews_label.setText(f"({game.critic_rating_count} reviews)")
         else:
             self.critic_reviews_label.setText("No reviews available")
+
+    def handle_add_to_library(self):
+        if self.current_game is None:
+            return
+        self.add_to_library_requested.emit(self.current_game)
+
+    def set_library_state(self, is_saved: bool) -> None:
+        if is_saved:
+            self.add_to_library_button.setText("Already in Library")
+            self.add_to_library_button.setEnabled(False)
+        else:
+            self.add_to_library_button.setText("Add to Library")
+            self.add_to_library_button.setEnabled(True)

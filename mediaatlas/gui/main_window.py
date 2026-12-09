@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from PySide6.QtWidgets import (
     QMainWindow,
     QSpinBox,
@@ -16,17 +18,19 @@ from PySide6.QtWidgets import (
 from PySide6.QtNetwork import QNetworkAccessManager
 from PySide6.QtCore import QThread, Slot, Qt, QTimer
 
-from mediaatlas.domain.enums import GameSort
+from mediaatlas.domain.enums import GameSort, LibraryStatus
 from mediaatlas.gui.workers import GameLoadWorker
 from mediaatlas.api.igdb_client import IGDBClient
 from mediaatlas.domain.models import MediaItem
 from mediaatlas.gui.widgets.game_card import GameCard
 from mediaatlas.gui.pages.game_detail_page import GameDetailPage
 from mediaatlas.api.platforms import PLATFORM_IDS
+from mediaatlas.storage.library_repository import LibraryRepository
+from mediaatlas.domain.models import LibraryEntry
 
 class MainWindow(QMainWindow):
 
-    def __init__(self, igdb_client: IGDBClient):
+    def __init__(self, igdb_client: IGDBClient, library_repository: LibraryRepository | None = None):
         super().__init__()
 
         self.current_page = 1
@@ -40,6 +44,7 @@ class MainWindow(QMainWindow):
 
 
         self.igdb_client = igdb_client
+        self.library_repository = (library_repository if library_repository is not None else LibraryRepository())
         self.image_manager = QNetworkAccessManager(self)
 
         self.setWindowTitle("MediaAtlas")
@@ -79,6 +84,36 @@ class MainWindow(QMainWindow):
 
         # Navigation signals
         self.detail_page.back_requested.connect(self.show_discover)
+        self.detail_page.add_to_library_requested.connect(self.handle_add_to_library)
+
+    @Slot(object)
+    def handle_add_to_library(self, game: MediaItem):
+        media_key = (
+            game.source,
+            game.media_type,
+            game.external_id
+        )
+
+        existing = self.library_repository.get_entry(media_key)
+
+        if existing is not None:
+            self.detail_page.set_library_state(True)
+            return
+
+        entry = LibraryEntry(
+            media_key=media_key,
+            status=LibraryStatus.PLANNED,
+            rating=None,
+            notes=None,
+            added_at=datetime.now(timezone.utc),
+            completed_at=None
+        )
+
+        self.library_repository.add_entry(entry)
+        self.detail_page.set_library_state(True)
+        
+
+
 
     def create_sidebar(self):
         sidebar = QWidget()
@@ -333,7 +368,21 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def open_game_detail(self, game: MediaItem):
+
         self.detail_page.set_game(game)
+
+        media_key = (
+            game.source,
+            game.media_type,
+            game.external_id
+        )
+
+        entry = self.library_repository.get_entry(media_key=media_key)
+
+        if entry is not None:
+            self.detail_page.set_library_state(True)
+        else:
+            self.detail_page.set_library_state(False)
 
         self.content_stack.setCurrentWidget(
             self.detail_page

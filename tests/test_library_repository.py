@@ -41,15 +41,16 @@ def make_entry(
     status=LibraryStatus.PLANNED,
     rating=None,
     notes="Test game",
-    added_at=None
+    added_at=None,
+    completed_at=None
 ):
-    """Create a valid LibraryEntry for testing."""
     return LibraryEntry(
         media_key=(source, MediaType.GAME, external_id),
         status=status,
         rating=rating,
         notes=notes,
-        added_at=added_at if added_at is not None else BASE_DATE
+        added_at=added_at if added_at is not None else BASE_DATE,
+        completed_at=completed_at
     )
 
 
@@ -198,3 +199,90 @@ def test_entries_survive_repository_recreation(repository):
 
     assert saved is not None
     assert saved.media_key == entry.media_key
+
+
+
+
+# --- Completed At Persistence ---
+
+def test_completed_at_insert_and_read(repository):
+    completed_date = BASE_DATE + timedelta(days=2)
+
+    entry = make_entry(
+        status=LibraryStatus.COMPLETED,
+        rating=9,
+        completed_at=completed_date
+    )
+
+    repository.add_entry(entry)
+
+    saved = repository.get_entry(entry.media_key)
+
+    assert saved is not None
+    assert saved.completed_at == completed_date
+    assert isinstance(saved.completed_at, datetime)
+
+    all_entries = repository.get_all_entries()
+    assert all_entries[0].completed_at == completed_date
+
+
+def test_completed_at_null(repository):
+    entry = make_entry(
+        status=LibraryStatus.PLANNED,
+        completed_at=None
+    )
+
+    repository.add_entry(entry)
+
+    saved = repository.get_entry(entry.media_key)
+
+    assert saved is not None
+    assert saved.completed_at is None
+    assert repository.get_all_entries()[0].completed_at is None
+
+
+def test_completed_at_update(repository):
+    entry = make_entry()
+    repository.add_entry(entry)
+
+    completed_date = BASE_DATE + timedelta(days=3)
+
+    updated = make_entry(
+        status=LibraryStatus.COMPLETED,
+        rating=9,
+        notes="Finished!",
+        completed_at=completed_date
+    )
+
+    assert repository.update_entry(updated) is True
+
+    saved = repository.get_entry(entry.media_key)
+
+    assert saved is not None
+    assert saved.status == LibraryStatus.COMPLETED
+    assert saved.completed_at == completed_date
+    assert saved.added_at == BASE_DATE
+
+
+def test_completed_at_can_be_cleared(repository):
+    entry = make_entry(
+        status=LibraryStatus.COMPLETED,
+        rating=9,
+        completed_at=BASE_DATE
+    )
+
+    repository.add_entry(entry)
+
+    updated = make_entry(
+        status=LibraryStatus.IN_PROGRESS,
+        rating=None,
+        completed_at=None
+    )
+
+    assert repository.update_entry(updated) is True
+
+    saved = repository.get_entry(entry.media_key)
+
+    assert saved is not None
+    assert saved.completed_at is None
+    assert saved.status == LibraryStatus.IN_PROGRESS

@@ -17,11 +17,15 @@ class LibraryRepository:
             status,
             rating,
             notes,
-            added_at
+            added_at,
+            completed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """
-        parameters = (source, external_id, media_type.value, entry.status.value, entry.rating, entry.notes, entry.added_at.isoformat())
+        completed_at = (entry.completed_at.isoformat()
+                        if entry.completed_at is not None
+                        else None)
+        parameters = (source, external_id, media_type.value, entry.status.value, entry.rating, entry.notes, entry.added_at.isoformat(), completed_at)
         conn = get_connection()
         try:
             conn.execute(query, parameters)
@@ -39,7 +43,8 @@ class LibraryRepository:
             status,
             rating,
             notes,
-            added_at
+            added_at,
+            completed_at
         FROM library_entries
         ORDER BY added_at DESC, id DESC;
         """
@@ -67,7 +72,8 @@ class LibraryRepository:
             status,
             rating,
             notes,
-            added_at
+            added_at,
+            completed_at
         FROM library_entries
         WHERE source = ?
         AND external_id = ?
@@ -97,13 +103,17 @@ class LibraryRepository:
         notes = row["notes"]
         added_at = datetime.fromisoformat(row["added_at"])
         media_key = (source, media_type, external_id)
+        completed_at = (datetime.fromisoformat(row["completed_at"])
+                        if row["completed_at"] is not None
+                        else None)
 
         lib_entry = LibraryEntry(
             media_key=media_key,
             status=status,
             rating=rating,
             notes=notes,
-            added_at=added_at
+            added_at=added_at,
+            completed_at=completed_at
         )
         return lib_entry
 
@@ -129,18 +139,21 @@ class LibraryRepository:
             UPDATE library_entries
             SET status = ?,
                 rating = ?,
-                notes = ?
+                notes = ?,
+                completed_at = ?
             WHERE source = ?
                 AND external_id = ?
                 AND media_type = ?;
-        """
-
-        
+        """        
         source, media_type, external_id = entry.media_key
+        completed_at = (entry.completed_at.isoformat()
+                        if entry.completed_at is not None
+                        else None)
         parameters = (
             entry.status.value,
             entry.rating,
             entry.notes,
+            completed_at,
             source,
             external_id,
             media_type.value

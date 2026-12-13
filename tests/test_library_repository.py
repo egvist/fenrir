@@ -45,7 +45,7 @@ def make_entry(
     completed_at=None
 ):
     return LibraryEntry(
-        media_key=(source, MediaType.GAME, external_id),
+        media_key=(source, MediaType.GAME, str(external_id)),
         status=status,
         rating=rating,
         notes=notes,
@@ -133,7 +133,7 @@ def test_get_all_entries_order(repository):
     entries = repository.get_all_entries()
 
     assert [entry.media_key[2] for entry in entries] == [
-        103, 102, 101
+        "103", "102", "101"
     ]
 
 

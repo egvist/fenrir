@@ -63,7 +63,7 @@ class LibraryRepository:
             conn.close()
 
 
-    def get_entry(self, media_key: tuple[str, MediaType, int]) -> LibraryEntry | None:
+    def get_entry(self, media_key: tuple[str, MediaType, str]) -> LibraryEntry | None:
         query = """
         SELECT
             source,
@@ -96,7 +96,7 @@ class LibraryRepository:
 
     def _row_to_entry(self, row: sqlite3.Row) -> LibraryEntry:
         source = row["source"]
-        external_id = row["external_id"]
+        external_id = str(row["external_id"])
         media_type = MediaType(row["media_type"])
         status = LibraryStatus(row["status"])
         rating = row["rating"]
@@ -117,7 +117,7 @@ class LibraryRepository:
         )
         return lib_entry
 
-    def remove_entry(self, media_key: tuple[str, MediaType, int]) -> bool:
+    def remove_entry(self, media_key: tuple[str, MediaType, str]) -> bool:
         query = """
         DELETE FROM library_entries
         WHERE source = ?

@@ -27,6 +27,7 @@ from mediaatlas.gui.pages.game_detail_page import GameDetailPage
 from mediaatlas.api.platforms import PLATFORM_IDS
 from mediaatlas.storage.library_repository import LibraryRepository
 from mediaatlas.domain.models import LibraryEntry
+from mediaatlas.gui.pages.my_library_page import MyLibraryPage
 
 class MainWindow(QMainWindow):
 
@@ -59,9 +60,12 @@ class MainWindow(QMainWindow):
 
         self.discover_page = self.create_discover_page()
         self.detail_page = GameDetailPage()
+        self.library_page = MyLibraryPage()
+
 
         self.content_stack.addWidget(self.discover_page)
         self.content_stack.addWidget(self.detail_page)
+        self.content_stack.addWidget(self.library_page)
 
         self.content_stack.setCurrentWidget(self.discover_page)
 
@@ -85,6 +89,7 @@ class MainWindow(QMainWindow):
         # Navigation signals
         self.detail_page.back_requested.connect(self.show_discover)
         self.detail_page.add_to_library_requested.connect(self.handle_add_to_library)
+        self.library_page.status_combo.currentIndexChanged.connect(self.refresh_library)
 
     @Slot(object)
     def handle_add_to_library(self, game: MediaItem):
@@ -149,6 +154,7 @@ class MainWindow(QMainWindow):
         self.discover_button.setFixedHeight(52)
 
         self.discover_button.clicked.connect(self.show_discover)
+        
 
         v_layout.addWidget(self.discover_button)
 
@@ -158,6 +164,7 @@ class MainWindow(QMainWindow):
         # My Library navigation
         self.library_button = QPushButton("My Library")
         self.library_button.setFixedHeight(52)
+        self.library_button.clicked.connect(self.show_my_library)
 
         v_layout.addWidget(self.library_button)
 
@@ -578,3 +585,25 @@ class MainWindow(QMainWindow):
         self.current_page -= 1
         self.start_loading(query=self.active_query, sort_mode=GameSort(self.sort_combo.currentData()), page=self.current_page)
 
+    @Slot()
+    def show_my_library(self):
+        self.refresh_library()
+        self.content_stack.setCurrentWidget(self.library_page)
+
+    def refresh_library(self):
+        entries = self.library_repository.get_all_entries()
+        selected_status = self.library_page.status_combo.currentData()
+
+        match selected_status:
+            case LibraryStatus.COMPLETED:
+                filtered_entries = [entry for entry in entries if entry.status == LibraryStatus.COMPLETED]
+            case LibraryStatus.IN_PROGRESS:
+                filtered_entries = [entry for entry in entries if entry.status == LibraryStatus.IN_PROGRESS]
+            case LibraryStatus.PLANNED:
+                filtered_entries = [entry for entry in entries if entry.status == LibraryStatus.PLANNED]
+            case None:
+                filtered_entries = entries
+            case _:
+                filtered_entries = []
+
+        self.library_page.set_entries(filtered_entries)

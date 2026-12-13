@@ -154,7 +154,7 @@ def test_duplicate_game_is_not_added_twice(
 
     assert len(entries) == 1
     assert entries[0].media_key == (
-        "igdb", MediaType.GAME, 100
+        "igdb", MediaType.GAME, "100"
     )
 
 

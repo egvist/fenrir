@@ -91,6 +91,50 @@ class MainWindow(QMainWindow):
         self.detail_page.add_to_library_requested.connect(self.handle_add_to_library)
         self.library_page.status_combo.currentIndexChanged.connect(self.refresh_library)
 
+        self.library_page.status_change_requested.connect(self.handle_library_status_change)
+        self.library_page.rating_change_requested.connect(self.handle_library_rating_change)
+
+
+    @Slot(object, object)
+    def handle_library_rating_change(self, media_key, new_rating: int | None):
+        lib_entry = self.library_repository.get_entry(media_key=media_key)
+        if lib_entry is None:
+            return
+        if lib_entry.status != LibraryStatus.COMPLETED:
+            return
+        if new_rating is not None:
+            if not 1 <= new_rating <= 10:
+                return
+        if new_rating == lib_entry.rating:
+            return
+        lib_entry.rating = new_rating
+
+        if self.library_repository.update_entry(lib_entry):
+            self.refresh_library()
+
+    @Slot(object, object)
+    def handle_library_status_change(self, media_key, new_status: LibraryStatus):
+
+        new_status = LibraryStatus(new_status)
+        lib_entry = self.library_repository.get_entry(media_key=media_key)
+
+        if lib_entry is None:
+            return
+        
+        if lib_entry.status == new_status:
+            return
+        
+        if new_status == LibraryStatus.COMPLETED:
+            lib_entry.completed_at = datetime.now(timezone.utc)
+        else:
+            lib_entry.completed_at = None
+            lib_entry.rating = None
+
+        lib_entry.status = new_status
+        
+        if self.library_repository.update_entry(lib_entry):
+            self.refresh_library()
+
     @Slot(object)
     def handle_add_to_library(self, game: MediaItem):
         media_key = (
@@ -593,6 +637,8 @@ class MainWindow(QMainWindow):
     def refresh_library(self):
         entries = self.library_repository.get_all_entries()
         selected_status = self.library_page.status_combo.currentData()
+        if selected_status is not None:
+            selected_status = LibraryStatus(selected_status)
 
         match selected_status:
             case LibraryStatus.COMPLETED:

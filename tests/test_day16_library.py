@@ -72,7 +72,7 @@ def make_entry(external_id, status=LibraryStatus.PLANNED):
 
 def displayed_ids(window):
     return [
-        widget.text().split(" | ")[0]
+        widget.id_label.text()
         for widget in window.library_page.entry_widgets
     ]
 

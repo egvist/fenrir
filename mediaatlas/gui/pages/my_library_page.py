@@ -1,14 +1,19 @@
 from PySide6.QtWidgets import QWidget, QLabel, QComboBox, QVBoxLayout, QScrollArea
 from mediaatlas.domain.enums import LibraryStatus
 from mediaatlas.domain.models import LibraryEntry
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
+from mediaatlas.gui.widgets.library_entry_widget import LibraryEntryWidget
 
 class MyLibraryPage(QWidget):
 
+    status_change_requested = Signal(object, object)
+    rating_change_requested = Signal(object, object)
+
     def __init__(self):
         super().__init__()
-        self.setup_ui()
         self.entry_widgets = []
+        self.setup_ui()
+        
 
     def setup_ui(self):
         main_layout = QVBoxLayout(self)
@@ -48,8 +53,8 @@ class MyLibraryPage(QWidget):
         self.empty_label.setVisible(not entries)
 
         for entry in entries:
-            entry_label = QLabel(
-                f"Game ID: {entry.media_key[2]} | Status: {entry.status.value}"
-            )
-            self.entries_layout.addWidget(entry_label)
-            self.entry_widgets.append(entry_label)
+            entry_widget = LibraryEntryWidget(entry)
+            entry_widget.status_changed.connect(self.status_change_requested.emit)
+            entry_widget.rating_changed.connect(self.rating_change_requested.emit)
+            self.entries_layout.addWidget(entry_widget)
+            self.entry_widgets.append(entry_widget)

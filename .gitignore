@@ -29,6 +29,7 @@ htmlcov/
 *.sqlite3-shm
 
 # IDE files
+.vscode
 .vscode/
 .idea/
 
@@ -37,3 +38,4 @@ htmlcov/
 Thumbs.db
 
 tests/
+tests

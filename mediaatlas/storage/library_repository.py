@@ -18,14 +18,16 @@ class LibraryRepository:
             rating,
             notes,
             added_at,
-            completed_at
+            completed_at,
+            title,
+            cover_url
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         completed_at = (entry.completed_at.isoformat()
                         if entry.completed_at is not None
                         else None)
-        parameters = (source, external_id, media_type.value, entry.status.value, entry.rating, entry.notes, entry.added_at.isoformat(), completed_at)
+        parameters = (source, external_id, media_type.value, entry.status.value, entry.rating, entry.notes, entry.added_at.isoformat(), completed_at, entry.title, entry.cover_url)
         conn = get_connection()
         try:
             conn.execute(query, parameters)
@@ -44,7 +46,9 @@ class LibraryRepository:
             rating,
             notes,
             added_at,
-            completed_at
+            completed_at,
+            title,
+            cover_url
         FROM library_entries
         ORDER BY added_at DESC, id DESC;
         """
@@ -73,7 +77,9 @@ class LibraryRepository:
             rating,
             notes,
             added_at,
-            completed_at
+            completed_at,
+            title,
+            cover_url
         FROM library_entries
         WHERE source = ?
         AND external_id = ?
@@ -106,6 +112,8 @@ class LibraryRepository:
         completed_at = (datetime.fromisoformat(row["completed_at"])
                         if row["completed_at"] is not None
                         else None)
+        title = row["title"]
+        cover_url = row["cover_url"]
 
         lib_entry = LibraryEntry(
             media_key=media_key,
@@ -113,7 +121,9 @@ class LibraryRepository:
             rating=rating,
             notes=notes,
             added_at=added_at,
-            completed_at=completed_at
+            completed_at=completed_at,
+            title=title,
+            cover_url=cover_url
         )
         return lib_entry
 
@@ -140,7 +150,9 @@ class LibraryRepository:
             SET status = ?,
                 rating = ?,
                 notes = ?,
-                completed_at = ?
+                completed_at = ?,
+                title = ?,
+                cover_url = ?
             WHERE source = ?
                 AND external_id = ?
                 AND media_type = ?;
@@ -154,6 +166,8 @@ class LibraryRepository:
             entry.rating,
             entry.notes,
             completed_at,
+            entry.title,
+            entry.cover_url,
             source,
             external_id,
             media_type.value

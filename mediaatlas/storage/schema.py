@@ -16,6 +16,8 @@ def initialize_database() -> None:
                 notes TEXT,
                 added_at TEXT NOT NULL,
                 completed_at TEXT,
+                title TEXT,
+                cover_url TEXT,
                 UNIQUE(source, external_id, media_type)
             );
         """
@@ -24,6 +26,12 @@ def initialize_database() -> None:
         column_names = {row[1] for row in columns}
         if "completed_at" not in column_names:
             conn.execute("ALTER TABLE library_entries ADD COLUMN completed_at TEXT;")
+
+        if "title" not in column_names:
+            conn.execute("ALTER TABLE library_entries ADD COLUMN title TEXT;")
+
+        if "cover_url" not in column_names:
+            conn.execute("ALTER TABLE library_entries ADD COLUMN cover_url TEXT;")
         column_types = {
             row[1]: row[2]
             for row in columns
@@ -41,6 +49,8 @@ def initialize_database() -> None:
                     notes TEXT,
                     added_at TEXT NOT NULL,
                     completed_at TEXT,
+                    title TEXT,
+                    cover_url TEXT,
                     UNIQUE(source, external_id, media_type)
                 );
             """
@@ -56,7 +66,9 @@ def initialize_database() -> None:
                     rating,
                     notes,
                     added_at,
-                    completed_at
+                    completed_at,
+                    title,
+                    cover_url
                 )
                 SELECT
                     id,
@@ -67,7 +79,9 @@ def initialize_database() -> None:
                     rating,
                     notes,
                     added_at,
-                    completed_at
+                    completed_at,
+                    title,
+                    cover_url
                 FROM library_entries;
             """
             conn.execute(copy_query)

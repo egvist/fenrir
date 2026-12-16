@@ -5,9 +5,16 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
 )
 
+from PySide6.QtCore import Signal, Slot, Qt, QUrl
+from PySide6.QtGui import QPixmap
+from PySide6.QtNetwork import (
+    QNetworkAccessManager,
+    QNetworkRequest,
+    QNetworkReply,
+)
+
 from mediaatlas.domain.models import LibraryEntry
 from mediaatlas.domain.enums import LibraryStatus
-from PySide6.QtCore import Signal, Slot
 
 class LibraryEntryWidget(QWidget):
 
@@ -22,8 +29,16 @@ class LibraryEntryWidget(QWidget):
 
     def setup_ui(self):
         main_layout = QHBoxLayout(self)
+
+        self.cover_label = QLabel("No Cover")
+        self.cover_label.setFixedSize(72, 96)
+        self.cover_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
         self.status_combo = QComboBox()
-        self.id_label = QLabel(f"Game ID: {self.entry.media_key[2]}")
+
+        display_title = self.entry.title or f"Game ID: {self.entry.media_key[2]}"
+        self.id_label = QLabel(display_title)
+
         self.status_label = QLabel("Status:")
         self.status_combo.addItem("Planned", LibraryStatus.PLANNED)
         self.status_combo.addItem("In Progress", LibraryStatus.IN_PROGRESS)
@@ -43,6 +58,7 @@ class LibraryEntryWidget(QWidget):
         if index_status != -1:
             self.status_combo.setCurrentIndex(index_status)
 
+        main_layout.addWidget(self.cover_label)
         main_layout.addWidget(self.id_label)
         main_layout.addStretch()
         main_layout.addWidget(self.status_label)
@@ -56,9 +72,25 @@ class LibraryEntryWidget(QWidget):
         self.rating_label.setVisible(is_completed)
         self.rating_combo.setVisible(is_completed)
             
-
         self.status_combo.currentIndexChanged.connect(self.handle_status_changed)
         self.rating_combo.currentIndexChanged.connect(self.handle_rating_changed)
+
+        self.load_cover()
+
+    def load_cover(self):
+        url = self.entry.cover_url
+
+        if not url:
+            return
+        if url.startswith("//"):
+            url = "https:" + url
+
+        self.manager = QNetworkAccessManager(self)
+        self.manager.finished.connect(self.handle_cover_loaded)
+
+        request = QNetworkRequest(QUrl(url))
+        self.manager.get(request)
+
 
     @Slot(int)
     def handle_status_changed(self, index: int):
@@ -84,4 +116,19 @@ class LibraryEntryWidget(QWidget):
         if new_rating == self.entry.rating:
             return
         self.rating_changed.emit(self.entry.media_key, new_rating)
-        
+
+    @Slot(object)
+    def handle_cover_loaded(self, reply):
+
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            reply.deleteLater()
+            return
+
+        pixmap = QPixmap()
+        loaded = pixmap.loadFromData(reply.readAll())
+
+        if loaded:
+            scaled_pixmap = pixmap.scaled(72,96,Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            self.cover_label.setPixmap(scaled_pixmap)
+
+        reply.deleteLater()

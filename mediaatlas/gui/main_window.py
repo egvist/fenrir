@@ -153,9 +153,11 @@ class MainWindow(QMainWindow):
             media_key=media_key,
             status=LibraryStatus.PLANNED,
             rating=None,
-            notes=None,
+            notes="",
             added_at=datetime.now(timezone.utc),
-            completed_at=None
+            completed_at=None,
+            title=game.title,
+            cover_url=game.cover_url
         )
 
         self.library_repository.add_entry(entry)

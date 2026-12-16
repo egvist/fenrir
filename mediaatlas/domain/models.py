@@ -30,10 +30,12 @@ class MediaItem:
 class LibraryEntry:
     media_key: tuple[str, MediaType, str]
     status: LibraryStatus
-    rating: int | None = None
-    notes: str = ""
     added_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    notes: str = ""
+    rating: int | None = None
     completed_at: datetime | None = None
+    title: str | None = None
+    cover_url: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.status, LibraryStatus):

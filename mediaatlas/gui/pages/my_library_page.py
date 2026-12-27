@@ -8,6 +8,8 @@ class MyLibraryPage(QWidget):
 
     status_change_requested = Signal(object, object)
     rating_change_requested = Signal(object, object)
+    remove_requested = Signal(object)
+    open_detail_requested = Signal(object)
 
     def __init__(self):
         super().__init__()
@@ -56,5 +58,7 @@ class MyLibraryPage(QWidget):
             entry_widget = LibraryEntryWidget(entry)
             entry_widget.status_changed.connect(self.status_change_requested.emit)
             entry_widget.rating_changed.connect(self.rating_change_requested.emit)
+            entry_widget.remove_requested.connect(self.remove_requested.emit)
+            entry_widget.open_detail_requested.connect(self.open_detail_requested.emit)
             self.entries_layout.addWidget(entry_widget)
             self.entry_widgets.append(entry_widget)

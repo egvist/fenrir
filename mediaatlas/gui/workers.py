@@ -44,3 +44,37 @@ class GameLoadWorker(QObject):
         finally:
             self.finished.emit()
 
+
+
+# Mevcut importlarını ve GameLoadWorker sınıfını KORU.
+
+class GameDetailWorker(QObject):
+
+    result_ready = Signal(object)
+    error = Signal(str)
+    finished = Signal()
+
+    def __init__(
+        self,
+        client: IGDBClient,
+        external_id: str
+    ):
+        super().__init__()
+
+
+        self.client = client
+        self.external_id = external_id
+
+
+    @Slot()
+    def run(self):
+
+        try:
+            game = self.client.get_game_by_id(self.external_id)
+            self.result_ready.emit(game)
+        except Exception as exc:
+            self.error.emit(str(exc))
+
+        finally:
+            self.finished.emit()
+

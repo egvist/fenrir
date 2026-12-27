@@ -5,7 +5,7 @@ import time
 
 from mediaatlas.api.igdb_mapper import map_igdb_game
 from mediaatlas.domain.models import MediaItem
-from mediaatlas.domain.enums import GameSort
+from mediaatlas.domain.enums import GameSort, MediaType
 from mediaatlas.api.date_filters import year_to_unix_range
 
 class IGDBClient:
@@ -243,3 +243,41 @@ class IGDBClient:
         games = self._request_games(query)
 
         return [map_igdb_game(game) for game in games]
+
+    def get_game_by_id(self, external_id: str) -> MediaItem | None:
+
+        if (
+            not isinstance(external_id, str)
+            or not external_id.isascii()
+            or not external_id.isdecimal()
+            or int(external_id) <= 0
+        ):
+            raise ValueError("Invalid game ID")
+
+
+        query = f"""
+            fields
+                id,
+                name,
+                summary,
+                cover.image_id,
+                genres.name,
+                first_release_date,
+                aggregated_rating,
+                aggregated_rating_count;
+            where id = {external_id};
+            limit 1;
+        """
+
+        games = self._request_games(query)
+
+        if not games:
+            return None
+
+        raw_game = games[0]
+
+        game = map_igdb_game(raw_game)
+
+        return game
+
+        

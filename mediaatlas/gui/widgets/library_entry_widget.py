@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QComboBox,
     QHBoxLayout,
+    QPushButton,
 )
 
 from PySide6.QtCore import Signal, Slot, Qt, QUrl
@@ -20,6 +21,8 @@ class LibraryEntryWidget(QWidget):
 
     status_changed = Signal(object, object)
     rating_changed = Signal(object, object)
+    remove_requested = Signal(object)
+    open_detail_requested = Signal(object)
     
     def __init__(self, entry: LibraryEntry):
         super().__init__()
@@ -58,14 +61,18 @@ class LibraryEntryWidget(QWidget):
         if index_status != -1:
             self.status_combo.setCurrentIndex(index_status)
 
+        self.remove_button = QPushButton("Remove")
+        self.view_details_button = QPushButton("View Details")
+
         main_layout.addWidget(self.cover_label)
         main_layout.addWidget(self.id_label)
         main_layout.addStretch()
         main_layout.addWidget(self.status_label)
         main_layout.addWidget(self.status_combo)
-
         main_layout.addWidget(self.rating_label)
         main_layout.addWidget(self.rating_combo)
+        main_layout.addWidget(self.view_details_button)
+        main_layout.addWidget(self.remove_button)
         
         is_completed = (self.entry.status == LibraryStatus.COMPLETED)
 
@@ -74,8 +81,18 @@ class LibraryEntryWidget(QWidget):
             
         self.status_combo.currentIndexChanged.connect(self.handle_status_changed)
         self.rating_combo.currentIndexChanged.connect(self.handle_rating_changed)
+        self.remove_button.clicked.connect(self.handle_remove_clicked)
+        self.view_details_button.clicked.connect(self.handle_view_details_clicked)
 
         self.load_cover()
+
+    @Slot()
+    def handle_view_details_clicked(self):
+        self.open_detail_requested.emit(self.entry.media_key)
+
+    @Slot()
+    def handle_remove_clicked(self):
+        self.remove_requested.emit(self.entry.media_key)
 
     def load_cover(self):
         url = self.entry.cover_url

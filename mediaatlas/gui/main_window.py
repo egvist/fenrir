@@ -13,13 +13,14 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QStackedWidget,
     QComboBox,
+    QMessageBox,
 )
 
 from PySide6.QtNetwork import QNetworkAccessManager
 from PySide6.QtCore import QThread, Slot, Qt, QTimer
 
 from mediaatlas.domain.enums import GameSort, LibraryStatus
-from mediaatlas.gui.workers import GameLoadWorker
+from mediaatlas.gui.workers import GameLoadWorker, GameDetailWorker
 from mediaatlas.api.igdb_client import IGDBClient
 from mediaatlas.domain.models import MediaItem
 from mediaatlas.gui.widgets.game_card import GameCard
@@ -42,6 +43,13 @@ class MainWindow(QMainWindow):
 
         self.applied_min_critic_rating: float | None = None
         self.applied_min_critic_reviews: int | None = None
+
+        self._detail_origin = "discover"
+        self._detail_thread = None
+        self._detail_worker = None
+        self._detail_loading = False
+        self._detail_requested_key = None
+        self._active_detail_key = None
 
 
         self.igdb_client = igdb_client
@@ -87,12 +95,162 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central_widget)
 
         # Navigation signals
-        self.detail_page.back_requested.connect(self.show_discover)
+        self.detail_page.back_requested.connect(self.handle_detail_back)
         self.detail_page.add_to_library_requested.connect(self.handle_add_to_library)
         self.library_page.status_combo.currentIndexChanged.connect(self.refresh_library)
 
         self.library_page.status_change_requested.connect(self.handle_library_status_change)
         self.library_page.rating_change_requested.connect(self.handle_library_rating_change)
+        self.library_page.remove_requested.connect(self.handle_library_remove)
+        self.library_page.open_detail_requested.connect(self.handle_library_open_detail)
+
+
+    @Slot()
+    def handle_detail_back(self):
+        if self._detail_origin == "library":
+            self.show_my_library()
+        else:
+            self.show_discover()
+
+    @Slot(object)
+    def handle_detail_result(self, game: MediaItem | None):
+
+        if game is None:
+            self.statusBar().showMessage(
+                "Game not found on IGDB. Showing saved information.",
+                5000,
+            )
+            return
+
+        if self.content_stack.currentWidget() is not self.detail_page:
+            return
+
+        if self._detail_origin != "library":
+            return
+
+        received_key = (
+            game.source,
+            game.media_type,
+            game.external_id,
+        )
+
+        if received_key != self._detail_requested_key:
+            return
+
+        if received_key != self._active_detail_key:
+            return
+
+        self.detail_page.set_game(game)
+
+        self.detail_page.set_library_state(True)
+
+    @Slot(str)
+    def handle_detail_error(self, message: str):
+
+        if (
+            self.content_stack.currentWidget() is self.detail_page
+            and self._detail_origin == "library"
+            and self._detail_requested_key == self._active_detail_key
+        ):
+            self.statusBar().showMessage(
+                f"Could not load full game details: {message}",
+                5000,
+            )
+
+    @Slot()
+    def handle_detail_thread_finished(self):
+
+        self._detail_loading = False
+        self._detail_worker = None
+        self._detail_thread = None
+        self._detail_requested_key = None
+
+    @Slot(object)
+    def handle_library_open_detail(self, media_key):
+
+        lib_entry = self.library_repository.get_entry(media_key=media_key)
+
+        if lib_entry is None:
+            return
+        
+        source, media_type, external_id = lib_entry.media_key
+
+        game = MediaItem(
+            source=source,
+            external_id=external_id,
+            media_type=media_type,
+            title=lib_entry.title or f"Game ID: {external_id}",
+            cover_url=lib_entry.cover_url,
+        )
+
+        self.open_game_detail(game)
+
+        if self.igdb_client is None or self._detail_loading:
+            return
+
+        self._detail_loading = True
+        self._detail_requested_key = media_key
+
+        self._detail_thread = QThread()
+
+        self._detail_worker = GameDetailWorker(
+            client=self.igdb_client,
+            external_id=external_id,
+        )
+
+        self._detail_worker.moveToThread(
+            self._detail_thread
+        )
+
+        self._detail_thread.started.connect(
+            self._detail_worker.run
+        )
+
+        self._detail_worker.result_ready.connect(
+            self.handle_detail_result
+        )
+
+        self._detail_worker.error.connect(
+            self.handle_detail_error
+        )
+
+        self._detail_worker.finished.connect(
+            self._detail_thread.quit
+        )
+
+        self._detail_worker.finished.connect(
+            self._detail_worker.deleteLater
+        )
+
+        self._detail_thread.finished.connect(
+            self._detail_thread.deleteLater
+        )
+
+        self._detail_thread.finished.connect(
+            self.handle_detail_thread_finished
+        )
+
+        self._detail_thread.start()
+
+    @Slot(object)
+    def handle_library_remove(self, media_key):
+        lib_entry = self.library_repository.get_entry(media_key=media_key)
+        if lib_entry is None:
+            return
+        
+        display_title = lib_entry.title or f"Game ID: {lib_entry.media_key[2]}"
+        answer = QMessageBox.question(
+            self, 
+            "Delete Item", 
+            f"Are you sure you want to remove '{display_title}' ?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        removed_bool = self.library_repository.remove_entry(media_key=media_key)
+        if removed_bool:
+            self.refresh_library()
 
 
     @Slot(object, object)
@@ -422,20 +580,32 @@ class MainWindow(QMainWindow):
     @Slot(object)
     def open_game_detail(self, game: MediaItem):
 
+        if self.content_stack.currentWidget() is self.library_page:
+            self._detail_origin = "library"
+        else:
+            self._detail_origin = "discover"
+
+        self._active_detail_key = (
+            game.source,
+            game.media_type,
+            game.external_id,
+        )
+
         self.detail_page.set_game(game)
 
         media_key = (
             game.source,
             game.media_type,
-            game.external_id
+            game.external_id,
         )
 
-        entry = self.library_repository.get_entry(media_key=media_key)
+        entry = self.library_repository.get_entry(
+            media_key=media_key
+        )
 
-        if entry is not None:
-            self.detail_page.set_library_state(True)
-        else:
-            self.detail_page.set_library_state(False)
+        self.detail_page.set_library_state(
+            entry is not None
+        )
 
         self.content_stack.setCurrentWidget(
             self.detail_page

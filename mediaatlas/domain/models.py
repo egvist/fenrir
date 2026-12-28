@@ -85,5 +85,23 @@ class LibraryEntry:
 
         
 
+
+
+@dataclass
+class PlayOrderEntry:
+    media_key: tuple[str, MediaType, str]
+    position: int
+
+    def __post_init__(self):
+
+        if not isinstance(self.media_key, tuple) or len(self.media_key) != 3:
+            raise ValueError("Invalid tuple")
+
+        source, media_type, external_id = self.media_key
+        if media_type != MediaType.GAME:
+            raise ValueError("media_type is not GAME")
+
+        if type(self.position) is not int or self.position < 0:
+            raise ValueError("Invalid position")
         
-    
+

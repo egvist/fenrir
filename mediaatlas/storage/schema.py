@@ -98,6 +98,19 @@ def initialize_database() -> None:
 
             conn.execute(rename_query)
 
+        play_order_query = """
+            CREATE TABLE IF NOT EXISTS play_order (
+                source TEXT NOT NULL,
+                media_type TEXT NOT NULL,
+                external_id TEXT NOT NULL,
+                position INTEGER NOT NULL CHECK(position >= 0),
+                PRIMARY KEY (source, media_type, external_id) 
+
+            );
+        """
+
+        conn.execute(play_order_query)
+
         conn.commit()
     except Exception:
         conn.rollback()

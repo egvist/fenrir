@@ -127,23 +127,89 @@ class LibraryRepository:
         )
         return lib_entry
 
+
     def remove_entry(self, media_key: tuple[str, MediaType, str]) -> bool:
-        query = """
-        DELETE FROM library_entries
-        WHERE source = ?
-            AND external_id = ?
-            AND media_type = ?;
-        """
+
+        if not isinstance(media_key, tuple) or len(media_key) != 3:
+            raise ValueError("Invalid media_key")
+
         source, media_type, external_id = media_key
-        parameters = (source, external_id, media_type.value)
+
+        if media_type != MediaType.GAME:
+            raise ValueError("Invalid media_type which is not GAME")
+
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("Invalid source")
+
+        if not isinstance(external_id, str) or not external_id.strip():
+            raise ValueError("Invalid external_id")
+
+        parameters = (source, media_type.value, external_id)
+
         conn = get_connection()
+
         try:
+            conn.execute("BEGIN IMMEDIATE")
+
+            # Check whether the game exists in Play Order.
+            query = """
+                SELECT position
+                FROM play_order
+                WHERE source = ?
+                AND media_type = ?
+                AND external_id = ?;
+            """
+
+            row = conn.execute(query, parameters).fetchone()
+
+            # Delete the Library entry.
+            query = """
+                DELETE FROM library_entries
+                WHERE source = ?
+                AND media_type = ?
+                AND external_id = ?;
+            """
+
             cursor = conn.execute(query, parameters)
+
+            if cursor.rowcount == 0:
+                conn.rollback()
+                return False
+
+            # Delete from Play Order only if present.
+            if row is not None:
+
+                removed_position = row[0]
+
+                query = """
+                    DELETE FROM play_order
+                    WHERE source = ?
+                    AND media_type = ?
+                    AND external_id = ?;
+                """
+
+                conn.execute(query, parameters)
+
+                # 4. Shift remaining positions.
+                query = """
+                    UPDATE play_order
+                    SET position = position - 1
+                    WHERE position > ?;
+                """
+
+                conn.execute(query, (removed_position,))
+
             conn.commit()
-            return cursor.rowcount > 0
+            return True
+
+        except Exception:
+            conn.rollback()
+            raise
 
         finally:
             conn.close()
+
+
     def update_entry(self, entry: LibraryEntry) -> bool:
         query = """
             UPDATE library_entries
